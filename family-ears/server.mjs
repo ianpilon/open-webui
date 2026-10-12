@@ -8,6 +8,7 @@
 //   Accounts without a voiceprint get the distance gate only. Stop phrases pass the voiceprint gates.
 //   GET /ears/status                 {ready}
 //   WS  /ears?token=<Open WebUI JWT>  binary = PCM; text = {"type":"reset"|"abort"}
+//       (with EARS_SESSION_URL set, the browser's session cookie is checked there instead of ?token)
 //       -> ready{me} | start | partial{text} | final{text,ms,secs,level,score,stop} | dropped{reason,level,score,text} | end | error
 import http from 'node:http';
 import { Worker } from 'node:worker_threads';
@@ -21,6 +22,9 @@ const MODELS = process.env.EARS_MODELS || '/models';
 const PRINTS = process.env.EARS_PRINTS || '/prints';
 const PORT = Number(process.env.EARS_PORT || 8132);
 const WEBUI = process.env.WEBUI_URL || 'http://127.0.0.1:3000';
+// Other apps (Open Bot): check the caller's own session cookie against this URL instead of an Open WebUI token.
+// It must answer {user: {id, name}} for a signed-in cookie. Unset = Classroom's Open WebUI token check.
+const SESSION_URL = process.env.EARS_SESSION_URL || '';
 const SR = 16000, WIN = 512;
 const FAR_DB = Number(process.env.EARS_FAR_DB || 12);
 const FLOOR_DB = Number(process.env.EARS_FLOOR_DB || -48);
@@ -58,6 +62,15 @@ const learn = (uid, print, emb) => {
 };
 
 // Who is calling: the Open WebUI session token, checked against Open WebUI itself.
+const whoIsByCookie = async (cookie) => {
+	if (!cookie) return null;
+	try {
+		const r = await fetch(SESSION_URL, { headers: { cookie } });
+		if (!r.ok) return null;
+		const u = (await r.json())?.user;
+		return u?.id ? { id: u.id, name: u.name || u.email || u.id } : null;
+	} catch { return null; }
+};
 const whoIs = async (token) => {
 	if (!token) return null;
 	try {
@@ -76,7 +89,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
 server.on('upgrade', async (req, sock, head) => {
 	const url = new URL(req.url, 'http://x');
 	if (url.pathname !== '/ears') { sock.destroy(); return; }
-	const who = await whoIs(url.searchParams.get('token'));
+	const who = SESSION_URL ? await whoIsByCookie(req.headers.cookie) : await whoIs(url.searchParams.get('token'));
 	if (!who) { sock.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); sock.destroy(); return; }
 	wss.handleUpgrade(req, sock, head, (ws) => session(ws, who.name, who.id));
 });
