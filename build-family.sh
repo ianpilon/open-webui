@@ -17,10 +17,10 @@ git push -q origin family
 npm ci --force
 APP_BUILD_HASH="$HASH" NODE_OPTIONS=--max-old-space-size=12288 npm run build
 tar -czf /tmp/fe-build.tar.gz build
-ssh $JUMP $HEAD "if [ -d ~/open-webui ]; then cd ~/open-webui && git fetch -q origin && git checkout -q family && git reset -q --hard $SHA; else git clone -q -b family https://github.com/ianpilon/open-webui.git ~/open-webui; fi"
-scp $JUMP /tmp/fe-build.tar.gz $HEAD:~/open-webui/fe-build.tar.gz
+ssh $JUMP $HEAD "if [ -d ~/projects/archive/open-webui ]; then cd ~/projects/archive/open-webui && git fetch -q origin && git checkout -q family && git reset -q --hard $SHA; else git clone -q -b family https://github.com/ianpilon/open-webui.git ~/projects/archive/open-webui; fi"
+scp $JUMP /tmp/fe-build.tar.gz $HEAD:~/projects/archive/open-webui/fe-build.tar.gz
 rm /tmp/fe-build.tar.gz
-ssh $JUMP $HEAD "cd ~/open-webui && rm -rf build && tar -xzf fe-build.tar.gz && rm fe-build.tar.gz && docker build --platform linux/arm64 -f Dockerfile.family --build-arg BUILD_HASH=$HASH -t pilon-family-ai:$VER . | tail -3"
+ssh $JUMP $HEAD "cd ~/projects/archive/open-webui && rm -rf build && tar -xzf fe-build.tar.gz && rm fe-build.tar.gz && docker build --platform linux/arm64 -f Dockerfile.family --build-arg BUILD_HASH=$HASH -t pilon-family-ai:$VER . | tail -3"
 echo
 echo "built pilon-family-ai:$VER on the head. Deploy with:"
 echo "  ssh $JUMP $HEAD 'IMAGE=pilon-family-ai:$VER ~/bin/open-webui-run.sh'"
