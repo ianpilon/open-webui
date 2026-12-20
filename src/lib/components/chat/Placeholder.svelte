@@ -97,13 +97,6 @@
 	};
 	$: eyebrow = `${new Date().toLocaleDateString('en', { weekday: 'long' })} ${partOfDay()}`;
 	$: firstName = ($user?.name ?? '').trim().split(/\s+/)[0] ?? '';
-	$: suggestionList =
-		($settings?.promptSuggestions ?? []).length > 0
-			? $settings.promptSuggestions
-			: (atSelectedModel?.info?.meta?.suggestion_prompts ??
-				models[selectedModelIdx]?.info?.meta?.suggestion_prompts ??
-				$config?.default_prompt_suggestions ??
-				[]);
 
 	$: folderReadOnly =
 		$selectedFolder != null &&
@@ -132,9 +125,7 @@
 					</p>
 				{/if}
 			</div>
-			<div class="pb-1.5">
-				<Suggestions suggestionPrompts={suggestionList} inputValue={prompt} {onSelect} />
-			</div>
+			<!-- Pilon family fork: no starter cards on phones (Ian, 2026-12-19: "annoying"). -->
 		</div>
 		<div class="flex-none text-base font-normal">
 			<MessageInput
