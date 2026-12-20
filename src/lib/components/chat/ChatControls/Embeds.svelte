@@ -42,7 +42,7 @@
 {#if $embed}
 	<div class="h-full w-full flex flex-col">
 		<div
-			class="pointer-events-auto z-20 flex justify-between items-center py-3 px-2 font-primar text-gray-900 dark:text-white flex-shrink-0"
+			class="pointer-events-auto z-20 flex justify-between items-center py-3 pl-2 pr-10 font-primar text-gray-900 dark:text-white flex-shrink-0"
 		>
 			<div class="flex-1 flex items-center justify-between pl-2">
 				<a
