@@ -321,7 +321,7 @@
 				} else if (shortcut === Shortcut.TOGGLE_CONTROLS) {
 					console.log('Shortcut triggered: TOGGLE_CONTROLS');
 					event.preventDefault();
-					showControls.set(!$showControls);
+					// Family: Controls panel removed, shortcut does nothing
 				} else if (shortcut === Shortcut.DELETE_CHAT) {
 					console.log('Shortcut triggered: DELETE_CHAT');
 					event.preventDefault();
@@ -418,7 +418,7 @@
 		}
 		// Persist showControls: track open/close state separately from saved size
 		// chatControlsSize always retains the last width for openPane()
-		await showControls.set(!$mobile ? localStorage.showControls === 'true' : false);
+		await showControls.set(false); // Family: never reopen the side panel on load
 		showControls.subscribe((value) => {
 			localStorage.showControls = value ? 'true' : 'false';
 		});
