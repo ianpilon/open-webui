@@ -324,13 +324,20 @@
 			R = W * 0.46,
 			gap = (2 * R) / N,
 			bw = gap * 0.55;
+		// Pilon family fork: the wave takes the brand accent (the account's own colour, else
+		// cyan); listening uses the first stop, speaking the second. Amber and red stay as warnings.
+		const rootStyle = getComputedStyle(document.documentElement);
+		const accFrom = rootStyle.getPropertyValue('--family-from').trim() || '#22d3ee';
+		const accTo = rootStyle.getPropertyValue('--family-to').trim() || '#67e8f9';
 		g.fillStyle = needVoice
 			? '#f59e0b'
 			: muted
 				? '#f87171'
 				: callState === 'Listening…'
-					? '#34d399'
-					: '#818cf8';
+					? accFrom
+					: accTo;
+		g.shadowColor = g.fillStyle;
+		g.shadowBlur = 14;
 		for (let i = 0; i < N; i++) {
 			const x = cx - R + gap * i + (gap - bw) / 2;
 			const t = (i + 0.5) / N;
@@ -1174,7 +1181,7 @@
 			<!-- Pilon family fork: RTL's voice picker -->
 			<div class="flex justify-end w-full">
 				<select
-					class="text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 px-2.5 py-1.5 outline-none cursor-pointer"
+					class="text-sm rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 px-2.5 py-1.5 outline-none cursor-pointer max-md:h-11 max-md:rounded-full max-md:border-0 max-md:dark:!bg-gray-850 max-md:px-4 max-md:text-[15px]"
 					title="Voice"
 					aria-label="Voice"
 					value={voiceId}

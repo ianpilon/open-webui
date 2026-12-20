@@ -39,6 +39,7 @@
 		showSidebar,
 		showControls,
 		mobile,
+		theme,
 		chatId,
 		chats,
 		showCover
@@ -48,6 +49,19 @@
 	import { applyFamilyColour } from '$lib/utils/family-colour'; // Pilon family fork
 
 	$: applyFamilyColour($settings?.familyColour);
+	// Pilon family fork: on phones in dark mode the browser's top strip (theme colour) is the
+	// navy page colour, not the stock grey. Re-checked when the theme or the width changes.
+	$: if (typeof document !== 'undefined') {
+		$theme;
+		const m = $mobile;
+		setTimeout(() => {
+			const tag = document.querySelector('meta[name="theme-color"]');
+			const html = document.documentElement;
+			if (tag && m && html.classList.contains('dark') && localStorage.theme !== 'oled-dark') {
+				tag.setAttribute('content', '#0d1126');
+			}
+		}, 0);
+	}
 	import ClassroomCover from '$lib/components/family/ClassroomCover.svelte';
 	import Sidebar from '$lib/components/layout/Sidebar.svelte';
 	import SettingsModal from '$lib/components/chat/SettingsModal.svelte';

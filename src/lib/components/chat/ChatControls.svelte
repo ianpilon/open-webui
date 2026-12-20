@@ -203,7 +203,7 @@
 			<div class="h-[100dvh] flex flex-col">
 				{#if $showCallOverlay}
 					<div
-						class="h-full max-h-[100dvh] bg-white text-gray-700 dark:bg-black dark:text-gray-300 flex justify-center"
+						class="h-full max-h-[100dvh] bg-white text-gray-700 dark:bg-black max-md:dark:bg-gray-900 dark:text-gray-300 flex justify-center"
 					>
 						<CallOverlay
 							bind:files
