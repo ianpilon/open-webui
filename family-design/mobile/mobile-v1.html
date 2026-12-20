@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Classroom phone redesign v1</title>
+<style>
+:root{
+  --bg:#0d1126; --bg2:#111631; --card:#1a2040; --card2:#222a50; --line:rgba(138,147,184,.14);
+  --ink:#eef1ff; --ink2:#8a93b8; --ink3:#5d6590;
+  --acc:#22d3ee; --acc-ink:#04202a; --acc-soft:rgba(34,211,238,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05070f;font-family:Inter,system-ui,sans-serif;color:var(--ink);padding:40px;display:flex;flex-wrap:wrap;gap:48px;align-items:flex-start}
+.wrap{display:flex;flex-direction:column;gap:14px;width:390px}
+.cap{font-size:13px;color:#9aa3c7;line-height:1.45}
+.cap b{display:block;color:#fff;font-size:15px;margin-bottom:4px}
+.phone{width:390px;height:844px;border-radius:48px;background:var(--bg);position:relative;overflow:hidden;box-shadow:0 0 0 10px #1b1f2e,0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column}
+.status{height:47px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:6px 30px 0 34px;font-size:15px;font-weight:600}
+.status i{width:120px;height:34px;background:#000;border-radius:20px;position:absolute;left:135px;top:10px}
+.homebar{position:absolute;bottom:8px;left:128px;width:134px;height:5px;border-radius:3px;background:#fff;opacity:.85;z-index:30}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.top{height:52px;flex:none;display:flex;align-items:center;padding:0 8px;gap:2px;background:var(--bg);position:relative;z-index:5}
+.top .mid{flex:1;display:flex;justify-content:center}
+.pickbtn{height:36px;padding:0 12px 0 14px;border-radius:18px;display:flex;align-items:center;gap:6px;font-size:16px;font-weight:600}
+.pickbtn svg{width:16px;height:16px;color:var(--ink2)}
+.top.line{border-bottom:1px solid var(--line)}
+.body{flex:1;overflow:hidden;padding:0 16px;display:flex;flex-direction:column}
+/* composer */
+.dock{flex:none;padding:8px 12px 34px;background:linear-gradient(to top,var(--bg) 70%,rgba(13,17,38,0));position:relative;z-index:4}
+.chips{display:flex;gap:8px;overflow:hidden;padding:0 4px 10px}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;background:var(--card);font-size:14px;color:var(--ink);display:flex;align-items:center;white-space:nowrap;gap:6px}
+.chip.on{background:var(--acc-soft);color:var(--acc)}
+.chip.on svg{width:16px;height:16px}
+.comp{display:flex;align-items:flex-end;gap:8px}
+.plus{width:48px;height:48px;border-radius:24px;background:var(--card);display:flex;align-items:center;justify-content:center;flex:none}
+.field{flex:1;min-height:48px;border-radius:24px;background:var(--card);display:flex;align-items:center;padding:0 6px 0 18px;font-size:16px;color:var(--ink3);gap:4px}
+.field span{flex:1}
+.field .mic{width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.talk{width:48px;height:48px;border-radius:24px;background:var(--acc);color:var(--acc-ink);display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 0 24px rgba(34,211,238,.45)}
+/* home */
+.hello{margin-top:auto;padding:0 6px 18px}
+.hello .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);margin-bottom:10px}
+.hello h1{font-size:34px;font-weight:300;line-height:1.15;letter-spacing:-.01em}
+.hello p{font-size:15px;color:var(--ink2);margin-top:10px;line-height:1.45}
+.sugg{display:flex;flex-direction:column;gap:8px;padding:0 0 6px}
+.sg{background:var(--card);border-radius:18px;padding:14px 16px;min-height:60px}
+.sg b{display:block;font-size:15px;font-weight:600}
+.sg small{font-size:13px;color:var(--ink2)}
+/* conversation */
+.msgs{display:flex;flex-direction:column;gap:18px;padding-top:12px}
+.me{align-self:flex-end;max-width:80%;background:var(--card2);border-radius:22px 22px 6px 22px;padding:12px 16px;font-size:16px;line-height:1.45}
+.ai{font-size:16px;line-height:1.55;color:var(--ink)}
+.ai ul{padding-left:20px;margin:8px 0}
+.ai li{margin:4px 0}
+.who{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink2);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.who i{width:8px;height:8px;border-radius:4px;background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.acts{display:flex;gap:4px;margin-top:6px;margin-left:-10px}
+.acts .ib{color:var(--ink2)}
+/* drawer */
+.scrim{position:absolute;inset:0;background:rgba(3,5,14,.6);z-index:10}
+.drawer{position:absolute;left:0;top:0;bottom:0;width:330px;background:var(--bg2);z-index:11;display:flex;flex-direction:column;border-radius:0 28px 28px 0}
+.search{margin:6px 16px 8px;height:44px;border-radius:14px;background:var(--card);display:flex;align-items:center;gap:10px;padding:0 14px;color:var(--ink3);font-size:16px}
+.search svg{width:18px;height:18px}
+.shortcuts{display:flex;gap:8px;padding:4px 16px 10px}
+.sc{flex:1;height:64px;border-radius:16px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--ink2)}
+.sc svg{color:var(--ink)}
+.grp{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);padding:14px 22px 6px}
+.row{height:48px;display:flex;align-items:center;padding:0 22px;font-size:16px;color:var(--ink)}
+.row.cur{background:var(--acc-soft);margin:0 10px;padding:0 12px;border-radius:14px;color:var(--acc)}
+.dfoot{margin-top:auto;padding:10px 16px 34px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)}
+.av{width:40px;height:40px;border-radius:20px;background:linear-gradient(135deg,#22d3ee,#6c7bff);display:flex;align-items:center;justify-content:center;font-weight:700;color:#04202a}
+.dfoot .nm{flex:1;font-size:15px}.dfoot .nm small{display:block;color:var(--ink2);font-size:13px}
+.newbtn{height:44px;padding:0 16px;border-radius:22px;background:var(--acc);color:var(--acc-ink);font-weight:600;font-size:15px;display:flex;align-items:center;gap:6px}
+.newbtn svg{width:18px;height:18px}
+/* sheets */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg2);border-radius:28px 28px 0 0;z-index:11;padding:8px 16px 42px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--ink3);margin:2px auto 14px}
+.sh{font-size:20px;font-weight:600;padding:0 6px 4px}
+.shs{font-size:14px;color:var(--ink2);padding:0 6px 14px}
+.opt{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;background:var(--card);margin-bottom:8px;min-height:72px}
+.opt .t{flex:1}.opt .t b{display:block;font-size:16px;font-weight:600}.opt .t small{font-size:14px;color:var(--ink2);line-height:1.35}
+.opt.sel{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.radio{width:24px;height:24px;border-radius:12px;border:2px solid var(--ink3);flex:none}
+.opt.sel .radio{border:7px solid var(--acc)}
+.ic{width:44px;height:44px;border-radius:14px;background:var(--card2);display:flex;align-items:center;justify-content:center;flex:none}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.tile{height:88px;border-radius:18px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:14px}
+.tg{display:flex;align-items:center;gap:14px;padding:0 14px;height:60px;border-radius:18px;background:var(--card);margin-bottom:8px;font-size:16px}
+.tg .t{flex:1}.tg .t small{display:block;font-size:13px;color:var(--ink2)}
+.sw{width:51px;height:31px;border-radius:16px;background:var(--card2);position:relative;flex:none}
+.sw:after{content:"";position:absolute;width:27px;height:27px;border-radius:14px;background:#fff;top:2px;left:2px}
+.sw.on{background:var(--acc)}.sw.on:after{left:22px}
+.chev{color:var(--ink3);width:18px;height:18px}
+.kbd{height:291px;background:#1c2033;flex:none;margin:0 -12px -34px;display:grid;grid-template-rows:repeat(4,1fr);padding:8px 3px 40px;gap:10px}
+.kr{display:flex;gap:6px;justify-content:center}.kr i{width:32px;border-radius:5px;background:#3a3f55}
+</style></head><body>
+
+<svg style="display:none"><defs>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="new" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="wave" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3Z"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7Z"/><path d="M14 3v4h4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+<symbol id="spk" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></symbol>
+<symbol id="redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+<symbol id="srch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5Z"/><path d="M9 11h6M9 15h6"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="ghost" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+<symbol id="tutor" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5Z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7Z"/></symbol>
+</defs></svg>
+<svg style="display:none"><symbol id="switch" viewBox="0 0 24 24"><path style="fill:currentColor;stroke:none" d="M3 10.5a5.5 5.5 0 0 1 5.5-5.5H12V2.6c0-.5.6-.8 1-.5l5.2 4.2c.3.3.3.8 0 1L13 11.6c-.4.3-1 0-1-.5V8.7H8.5A2.7 2.7 0 0 0 5.8 11.4v.6H3v-1.5Z"/><path style="fill:currentColor;stroke:none" d="M21 13.5a5.5 5.5 0 0 1-5.5 5.5H12v2.4c0 .5-.6.8-1 .5l-5.2-4.2a.7.7 0 0 1 0-1L11 12.4c.4-.3 1 0 1 .5v2.4h3.5a2.7 2.7 0 0 0 2.7-2.7v-.6H21v1.5Z"/></symbol></svg>
+
+<!-- 1 HOME -->
+<div class="wrap"><div class="phone" id="s1">
+ <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+ <div class="top"><div class="ib"><svg><use href="#menu"/></svg></div>
+  <div class="mid"><div class="pickbtn">Fast<svg><use href="#down"/></svg></div></div>
+  <div class="ib"><svg><use href="#new"/></svg></div><div class="ib"><svg><use href="#switch"/></svg></div></div>
+ <div class="body">
+  <div class="hello"><div class="eyebrow">Saturday evening</div><h1>Hi Brooklyn.<br>What are we working on?</h1><p>Quick answers for everyday questions and homework.</p></div>
+  <div class="sugg">
+   <div class="sg"><b>Funny joke</b><small>Make me laugh</small></div>
+   <div class="sg"><b>Moon and Earth quiz</b><small>What if the moon hit Earth?</small></div>
+   <div class="sg"><b>Systems thinking</b><small>Explain it with a conversation</small></div>
+  </div>
+ </div>
+ <div class="dock"><div class="comp"><div class="plus"><svg><use href="#plus"/></svg></div><div class="field"><span>Ask anything</span><div class="mic"><svg><use href="#mic"/></svg></div></div><div class="talk"><svg><use href="#wave"/></svg></div></div></div>
+ <div class="homebar"></div>
+</div><div class="cap"><b>1 · Start screen</b>Typing box moves to the bottom, where the thumb is. One row: add, type, talk. Model name moves to the top centre. Starter ideas sit right above the box as large cards.</div></div>
+
+<!-- 2 CONVERSATION -->
+<div class="wrap"><div class="phone">
+ <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+ <div class="top line"><div class="ib"><svg><use href="#menu"/></svg></div>
+  <div class="mid"><div class="pickbtn" style="flex-direction:column;gap:0;height:auto;line-height:1.15"><span style="font-size:15px">Roast potatoes</span><span style="font-size:12px;color:var(--ink2);font-weight:500">Fast ▾</span></div></div>
+  <div class="ib"><svg><use href="#new"/></svg></div><div class="ib"><svg><use href="#switch"/></svg></div></div>
+ <div class="body"><div class="msgs">
+  <div class="me">How do I know when roast potatoes are done?</div>
+  <div class="ai"><div class="who"><i></i>Fast</div>Check the inside temperature with a thermometer instead of the clock:
+   <ul><li><b>Small cubes:</b> 93 °C (200 °F)</li><li><b>Halves:</b> 96 °C (205 °F)</li><li><b>Whole small potatoes:</b> 100 °C (210 °F)</li></ul>
+   Push the thermometer into the thickest piece. When it reads that number, they are done.
+   <div class="acts"><div class="ib"><svg><use href="#copy"/></svg></div><div class="ib"><svg><use href="#spk"/></svg></div><div class="ib"><svg><use href="#redo"/></svg></div><div class="ib"><svg><use href="#more"/></svg></div></div>
+  </div>
+ </div></div>
+ <div class="dock"><div class="chips"><div class="chip">How do I make them crispy?</div><div class="chip">No thermometer?</div><div class="chip">Oven temperature</div></div>
+  <div class="comp"><div class="plus"><svg><use href="#plus"/></svg></div><div class="field"><span>Reply</span><div class="mic"><svg><use href="#mic"/></svg></div></div><div class="talk"><svg><use href="#wave"/></svg></div></div></div>
+ <div class="homebar"></div>
+</div><div class="cap"><b>2 · A conversation</b>Solid top bar, so text never shows through it. Your messages are bubbles; answers are full width. Four large buttons under an answer instead of eight small ones; the rest are under "more". Follow-up questions become one swipeable row above the box.</div></div>
+
+<!-- 3 DRAWER -->
+<div class="wrap"><div class="phone">
+ <div class="status" style="position:relative;z-index:12"><span>9:41</span><i></i><span>●●● ▮</span></div>
+ <div class="scrim"></div>
+ <div class="drawer"><div style="height:47px"></div>
+  <div style="display:flex;align-items:center;padding:4px 16px 6px 22px;gap:8px"><b style="font-size:22px;flex:1">Classroom</b><div class="newbtn"><svg><use href="#new"/></svg>New chat</div></div>
+  <div class="search"><svg><use href="#srch"/></svg>Search chats</div>
+  <div class="shortcuts"><div class="sc"><svg><use href="#note"/></svg>Notes</div><div class="sc"><svg><use href="#cal"/></svg>Calendar</div><div class="sc"><svg><use href="#ghost"/></svg>Private chat</div></div>
+  <div class="grp">Today</div><div class="row">Assistant check</div>
+  <div class="grp">November</div><div class="row cur">Roast potatoes</div><div class="row">Rice to water ratio</div>
+  <div class="grp">October</div><div class="row">Tell me a joke</div><div class="row">Moon Earth impact</div><div class="row">Waffle vs. craffle</div><div class="row">Electrical outlet</div>
+  <div class="dfoot"><div class="av">B</div><div class="nm">Brooklyn<small>Settings and colour</small></div><div class="ib"><svg><use href="#gear"/></svg></div></div>
+ </div>
+ <div class="homebar"></div>
+</div><div class="cap"><b>3 · Chats menu</b>Slides in from the left, or swipe from the edge. Search first, then three big shortcuts. Each chat row is a full finger tall. Long-press a chat to rename, pin or delete, instead of the tiny "..." buttons.</div></div>
+
+<!-- 4 MODEL SHEET -->
+<div class="wrap"><div class="phone">
+ <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+ <div class="top"><div class="ib"><svg><use href="#menu"/></svg></div><div class="mid"><div class="pickbtn">Fast<svg><use href="#down"/></svg></div></div><div class="ib"><svg><use href="#new"/></svg></div><div class="ib"><svg><use href="#switch"/></svg></div></div>
+ <div class="scrim"></div>
+ <div class="sheet"><div class="grab"></div><div class="sh">Who should answer?</div><div class="shs">You can change this any time in the chat.</div>
+  <div class="opt sel"><div class="ic"><svg><use href="#bolt"/></svg></div><div class="t"><b>Fast</b><small>Quick answers for everyday questions and homework.</small></div><div class="radio"></div></div>
+  <div class="opt"><div class="ic"><svg><use href="#tutor"/></svg></div><div class="t"><b>Socrates (tutor)</b><small>Only asks questions, never gives the answer. Bring what you tried.</small></div><div class="radio"></div></div>
+ </div>
+ <div class="homebar"></div>
+</div><div class="cap"><b>4 · Choosing who answers</b>Tap the name at the top. A sheet rises from the bottom with each choice explained in one line, instead of a small drop-down list.</div></div>
+
+<!-- 5 PLUS SHEET -->
+<div class="wrap"><div class="phone">
+ <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+ <div class="top"><div class="ib"><svg><use href="#menu"/></svg></div><div class="mid"><div class="pickbtn">Fast<svg><use href="#down"/></svg></div></div><div class="ib"><svg><use href="#new"/></svg></div><div class="ib"><svg><use href="#switch"/></svg></div></div>
+ <div class="scrim"></div>
+ <div class="sheet"><div class="grab"></div>
+  <div class="tiles"><div class="tile"><svg><use href="#cam"/></svg>Camera</div><div class="tile"><svg><use href="#img"/></svg>Photos</div><div class="tile"><svg><use href="#file"/></svg>Files</div></div>
+  <div class="tg"><svg><use href="#globe"/></svg><div class="t">Search the web<small>Look up current facts</small></div><div class="sw on"></div></div>
+  <div class="tg"><svg><use href="#bulb"/></svg><div class="t">Think harder<small>Slower, for hard problems</small></div><div class="sw"></div></div>
+  <div class="tg"><svg><use href="#box"/></svg><div class="t">Skills<small>Add a skill to this message</small></div><svg class="chev"><use href="#right"/></svg></div>
+ </div>
+ <div class="homebar"></div>
+</div><div class="cap"><b>5 · The add button</b>Camera, photos and files as three big tiles. "Search the web" and "Think harder" become clear on/off switches with a line explaining each. They no longer crowd the typing box.</div></div>
+
+<!-- 6 TYPING -->
+<div class="wrap"><div class="phone">
+ <div class="status"><span>9:41</span><i></i><span>●●● ▮</span></div>
+ <div class="top"><div class="ib"><svg><use href="#menu"/></svg></div><div class="mid"><div class="pickbtn">Fast<svg><use href="#down"/></svg></div></div><div class="ib"><svg><use href="#new"/></svg></div><div class="ib"><svg><use href="#switch"/></svg></div></div>
+ <div class="body"></div>
+ <div class="dock" style="padding-bottom:34px"><div class="chips"><div class="chip on"><svg><use href="#globe"/></svg>Web search on ✕</div></div>
+  <div class="comp"><div class="plus"><svg><use href="#plus"/></svg></div><div class="field" style="color:var(--ink)"><span>What's the weather in Toronto this week|</span></div><div class="talk"><svg><use href="#up"/></svg></div></div>
+  <div class="kbd" style="margin-top:10px"><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i style="width:80px"></i><i style="width:180px"></i><i style="width:80px"></i></div></div>
+ </div>
+ <div class="homebar"></div>
+</div><div class="cap"><b>6 · Typing</b>The box rides on top of the keyboard. Text is 16 px so the phone never zooms in. Anything switched on shows as a chip you can tap to turn off. The talk button turns into Send once you type.</div></div>
+
+</body></html>

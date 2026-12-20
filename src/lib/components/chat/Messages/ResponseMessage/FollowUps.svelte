@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { onMount, tick, getContext } from 'svelte';
+	import { mobile } from '$lib/stores';
 
 	const i18n = getContext('i18n');
 
@@ -8,6 +9,27 @@
 	export let onClick: (followUp: string) => void = () => {};
 </script>
 
+{#if $mobile}
+	<!-- Pilon family fork: on phones, one swipeable row of chips. Each chip is 36 px tall
+	     inside a 44 px tall button so the finger target meets the minimum. -->
+	<div
+		class="mt-3 -mx-4 px-4 flex gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+	>
+		{#each followUps as followUp, idx (idx)}
+			<button
+				class="flex-none h-11 flex items-center cursor-pointer"
+				on:click={() => onClick(followUp)}
+				aria-label={$i18n.t('Follow up: {{question}}', { question: followUp })}
+			>
+				<span
+					class="h-9 px-3.5 flex items-center rounded-full bg-gray-100 dark:bg-gray-850 text-[14px] text-gray-800 dark:text-gray-100 whitespace-nowrap"
+				>
+					{followUp}
+				</span>
+			</button>
+		{/each}
+	</div>
+{:else}
 <div class="mt-4">
 	<div class="text-sm font-normal">
 		{$i18n.t('Follow up')}
@@ -33,3 +55,4 @@
 		{/each}
 	</div>
 </div>
+{/if}

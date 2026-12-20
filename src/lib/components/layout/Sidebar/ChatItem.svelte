@@ -136,7 +136,13 @@
 		(effectiveReadAt === null || (updatedAt !== null && updatedAt > effectiveReadAt));
 	$: showInlineActions =
 		id === $chatId || confirmEdit || mouseOver || focusWithin || menuOpen || selected;
-	$: chatItemClass = ` w-full flex justify-between rounded-xl px-2 py-1.5 ${
+	// Pilon family fork: on phones a chat row is a full finger tall (48 px, 16 px text) and the
+	// open chat is tinted with the account's accent.
+	$: chatItemClass = $mobile
+		? ` w-full flex justify-between items-center rounded-[14px] h-12 px-3 text-base ${
+				id === $chatId ? 'm-acc-soft selected' : 'text-gray-800 dark:text-gray-100'
+			} whitespace-nowrap text-ellipsis transition [-webkit-touch-callout:none]`
+		: ` w-full flex justify-between rounded-xl px-2 py-1.5 ${
 		id === $chatId || confirmEdit
 			? ($settings?.highContrastMode ?? false)
 				? 'bg-black/[0.035] dark:bg-white/[0.06] selected'
@@ -150,7 +156,43 @@
 					: ' hover:bg-gray-100 dark:hover:bg-gray-900 group-hover:bg-gray-100 dark:group-hover:bg-gray-900'
 	}  whitespace-nowrap text-ellipsis transition`;
 
+	// Pilon family fork: on phones there is no "..." button on each row. Holding a row for
+	// half a second opens the same chat menu; moving the finger cancels it.
+	let menuTriggerEl: HTMLElement;
+	let pressTimer: ReturnType<typeof setTimeout> | null = null;
+	let pressStart: { x: number; y: number } | null = null;
+	let longPressed = false;
+
+	const cancelPress = () => {
+		if (pressTimer) clearTimeout(pressTimer);
+		pressTimer = null;
+		pressStart = null;
+	};
+	const pressStartHandler = (e: TouchEvent) => {
+		if (readonly) return;
+		longPressed = false;
+		pressStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+		pressTimer = setTimeout(() => {
+			pressTimer = null;
+			longPressed = true;
+			navigator.vibrate?.(10);
+			menuTriggerEl?.click();
+		}, 500);
+	};
+	const pressMoveHandler = (e: TouchEvent) => {
+		if (!pressStart) return;
+		const dx = e.touches[0].clientX - pressStart.x;
+		const dy = e.touches[0].clientY - pressStart.y;
+		if (Math.hypot(dx, dy) > 10) cancelPress();
+	};
+
 	const selectChatHandler = (event?: MouseEvent) => {
+		if (longPressed) {
+			// The finger lifted after a long-press: the menu is open, do not open the chat.
+			event?.preventDefault();
+			longPressed = false;
+			return;
+		}
 		openPreview = false;
 		dispatch('select');
 
@@ -538,7 +580,9 @@
 			dir="auto"
 			class="text-left self-center overflow-hidden w-full h-5 truncate {unread
 				? 'font-normal text-gray-800 dark:text-gray-200'
-				: ''} {($mobile || showInlineActions) && !readonly ? 'pr-12' : ''}"
+				: ''} {showInlineActions && !$mobile && !readonly ? 'pr-12' : ''} {$mobile
+				? 'h-auto leading-6'
+				: ''}"
 		>
 			{title}
 		</div>
@@ -644,6 +688,11 @@
 			href="/c/{id}"
 			aria-current={id === $chatId ? 'page' : undefined}
 			on:click={selectChatHandler}
+			on:touchstart|passive={pressStartHandler}
+			on:touchmove|passive={pressMoveHandler}
+			on:touchend={cancelPress}
+			on:touchcancel={cancelPress}
+			on:contextmenu|preventDefault
 			draggable="false"
 		>
 			{@render chatItemContent()}
@@ -767,9 +816,13 @@
 						}}
 					>
 						<button
+							bind:this={menuTriggerEl}
 							type="button"
 							aria-label="Chat Menu"
-							class="flex size-5 items-center justify-center self-center dark:hover:text-white transition m-0"
+							tabindex={$mobile ? -1 : undefined}
+							class="flex size-5 items-center justify-center self-center dark:hover:text-white transition m-0 {$mobile
+								? 'opacity-0 pointer-events-none'
+								: ''}"
 						>
 							<MoreHorizontalIcon className="size-3.5" strokeWidth="2" />
 						</button>

@@ -8,6 +8,7 @@
 		chatId,
 		config,
 		mobile,
+		models,
 		settings,
 		showSidebar,
 		temporaryChatEnabled,
@@ -34,6 +35,7 @@
 	import ChatPlus from '../icons/ChatPlus.svelte';
 	import ChatCheck from '../icons/ChatCheck.svelte';
 	import { isTemporaryChatId } from '$lib/utils/chatId';
+	import MobileModelSheet from '$lib/components/family/MobileModelSheet.svelte'; // Pilon family fork
 
 	const i18n = getContext('i18n');
 
@@ -50,6 +52,12 @@
 	export let archiveChatHandler: (id: string) => void;
 	export let deleteChatHandler: (id: string) => void;
 	export let moveChatHandler: (id: string, folderId: string) => void;
+	// Pilon family fork: phones pick the model from the top bar (MobileModelSheet).
+	export let selectedModels: string[] = [''];
+
+	let showModelSheet = false;
+	$: currentModelName =
+		($models ?? []).find((m) => m.id === selectedModels?.[0])?.name ?? $i18n.t('Select a model');
 
 	let closedBannerIds = [];
 
@@ -76,11 +84,69 @@
 	aria-label="New Chat"
 />
 
+<MobileModelSheet bind:show={showModelSheet} bind:selectedModels />
+
 <nav
 	class="sticky top-0 z-30 w-full {$mobile
-		? 'pt-1.5'
-		: 'pt-0.5'} pb-1 -mb-12 flex flex-col items-center drag-region"
+		? 'bg-white dark:bg-gray-900 pt-[env(safe-area-inset-top)]'
+		: 'pt-0.5 pb-1 -mb-12'} flex flex-col items-center drag-region"
 >
+	{#if $mobile}
+		<!-- Pilon family fork: phone top bar. Solid, 52px, every button 44x44. The right-most
+		     44px is left empty for the fixed Switch button (CoverSwitch.svelte). -->
+		<div class="flex h-[52px] w-full items-center gap-0.5 pl-2 pr-[3.25rem]">
+			<button
+				id="sidebar-toggle-button"
+				class="flex size-11 flex-none items-center justify-center rounded-[14px] text-gray-800 dark:text-gray-100 active:bg-gray-100 dark:active:bg-gray-850"
+				on:click={() => showSidebar.set(!$showSidebar)}
+				aria-label={$i18n.t('Open Sidebar')}
+			>
+				<svg viewBox="0 0 24 24" class="size-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+			</button>
+
+			<div class="flex min-w-0 flex-1 justify-center">
+				<button
+					class="flex min-h-11 min-w-0 max-w-full flex-col items-center justify-center rounded-[14px] px-3 active:bg-gray-100 dark:active:bg-gray-850"
+					on:click={() => (showModelSheet = true)}
+					aria-label="Choose who answers. Now: {currentModelName}"
+				>
+					{#if chat?.id}
+						<span class="max-w-full truncate text-[15px] font-semibold leading-tight text-gray-900 dark:text-white">
+							{title || chat?.chat?.title || $i18n.t('New Chat')}
+						</span>
+						<span class="flex items-center gap-0.5 text-xs font-medium leading-tight text-gray-500">
+							<span class="truncate">{currentModelName}</span>
+							<svg viewBox="0 0 24 24" class="size-3 flex-none" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+						</span>
+					{:else}
+						<span class="flex items-center gap-1.5 text-base font-semibold text-gray-900 dark:text-white">
+							<span class="truncate">{currentModelName}</span>
+							<svg viewBox="0 0 24 24" class="size-4 flex-none text-gray-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+						</span>
+					{/if}
+				</button>
+			</div>
+
+			{#if $temporaryChatEnabled && chat?.id}
+				<button
+					class="flex size-11 flex-none items-center justify-center rounded-[14px] text-gray-800 dark:text-gray-100 active:bg-gray-100 dark:active:bg-gray-850"
+					id="save-temporary-chat-button"
+					on:click={() => onSaveTempChat()}
+					aria-label={$i18n.t('Save Chat')}
+				>
+					<ChatCheck className="size-[22px]" strokeWidth="1.6" />
+				</button>
+			{:else}
+				<button
+					class="flex size-11 flex-none items-center justify-center rounded-[14px] text-gray-800 dark:text-gray-100 active:bg-gray-100 dark:active:bg-gray-850"
+					on:click={() => initNewChat()}
+					aria-label="New Chat"
+				>
+					<svg viewBox="0 0 24 24" class="size-[22px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+				</button>
+			{/if}
+		</div>
+	{:else}
 	<div class="flex items-center w-full {$mobile ? 'px-2.5' : 'pl-1.5 pr-1'}">
 		<div
 			id="navbar-bg-gradient-to-b"
@@ -232,6 +298,8 @@
 			</div>
 		</div>
 	</div>
+
+	{/if}
 
 	{#if $temporaryChatEnabled && isTemporaryChatId($chatId)}
 		<div class=" w-full z-30 text-center">

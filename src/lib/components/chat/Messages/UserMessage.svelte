@@ -2,7 +2,8 @@
 	import { toast } from 'svelte-sonner';
 	import { tick, getContext, onMount } from 'svelte';
 
-	import { models, settings } from '$lib/stores';
+	import { models, settings, mobile } from '$lib/stores';
+	import BottomSheet from '$lib/components/family/BottomSheet.svelte'; // Pilon family fork
 	import { user as _user } from '$lib/stores';
 	import {
 		copyToClipboard as _copyToClipboard,
@@ -45,6 +46,30 @@
 	export let topPadding = false;
 
 	let showDeleteConfirm = false;
+
+	// Pilon family fork: on phones, press and hold your message for Edit, Copy, Delete.
+	let showMobileActions = false;
+	let pressTimer: ReturnType<typeof setTimeout> | null = null;
+	let pressStart: { x: number; y: number } | null = null;
+	const pressDown = (e: TouchEvent) => {
+		if (!$mobile) return;
+		pressStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+		pressTimer = setTimeout(() => {
+			pressTimer = null;
+			showMobileActions = true;
+			navigator.vibrate?.(10);
+		}, 450);
+	};
+	const pressMove = (e: TouchEvent) => {
+		if (!pressTimer || !pressStart) return;
+		const t = e.touches[0];
+		if (Math.abs(t.clientX - pressStart.x) > 10 || Math.abs(t.clientY - pressStart.y) > 10) pressEnd();
+	};
+	const pressEnd = () => {
+		if (pressTimer) clearTimeout(pressTimer);
+		pressTimer = null;
+		pressStart = null;
+	};
 
 	let messageIndexEdit = false;
 
@@ -380,17 +405,27 @@
 				<SubagentResultRow content={message.content} result={message.meta} />
 			{:else if message.content !== ''}
 				<div class="w-full">
-					<div class="flex {($settings?.chatBubble ?? true) ? 'justify-end pb-1' : 'w-full'}">
+					<div class="flex {($settings?.chatBubble ?? true) || $mobile ? 'justify-end pb-1' : 'w-full'}">
+						<!-- svelte-ignore a11y-no-static-element-interactions -->
 						<div
-							class="rounded-3xl {($settings?.chatBubble ?? true)
-								? `family-bubble max-w-[90%] px-4 py-1.5  bg-gray-50 dark:bg-gray-850 ${
-										message.files ? 'rounded-tr-lg' : ''
-									}`
-								: ' w-full'}"
+							class={$mobile
+								? 'family-bubble family-m-bubble max-w-[80%] rounded-[22px_22px_6px_22px] px-4 py-3 text-[16px] leading-[1.45] bg-gray-100 dark:bg-gray-800 select-none [-webkit-touch-callout:none]'
+								: `rounded-3xl ${($settings?.chatBubble ?? true)
+										? `family-bubble max-w-[90%] px-4 py-1.5  bg-gray-50 dark:bg-gray-850 ${
+												message.files ? 'rounded-tr-lg' : ''
+											}`
+										: ' w-full'}`}
+							on:touchstart|passive={pressDown}
+							on:touchmove|passive={pressMove}
+							on:touchend={pressEnd}
+							on:touchcancel={pressEnd}
+							on:contextmenu={(e) => {
+								if ($mobile) e.preventDefault();
+							}}
 						>
 							{#if message.content}
 								{#if $settings?.renderMarkdownInUserMessages ?? true}
-									<div class="markdown-prose">
+									<div class="markdown-prose {$mobile ? 'text-[16px]' : ''}">
 										<Markdown
 											id={`${chatId}-${message.id}`}
 											content={message.content}
@@ -412,7 +447,28 @@
 				</div>
 			{/if}
 
-			{#if edit !== true && !(message?.meta?.internal === true && message?.meta?.type === 'subagent') && !(message?.meta?.internal === true && message?.meta?.type === 'timer')}
+			{#if $mobile && edit !== true && !compactPreview && siblings.length > 1 && !(message?.meta?.internal === true)}
+				<!-- Pilon family fork: phones show only the version switcher here, with finger-size arrows. -->
+				<div class="flex justify-end items-center text-gray-500 dark:text-gray-400" dir="ltr">
+					<button
+						aria-label={$i18n.t('Previous message')}
+						class="size-11 flex items-center justify-center rounded-xl"
+						on:click={() => showPreviousMessage(message)}
+					>
+						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+					</button>
+					<div class="text-sm tracking-widest tabular-nums">{siblings.indexOf(message.id) + 1}/{siblings.length}</div>
+					<button
+						aria-label={$i18n.t('Next message')}
+						class="size-11 flex items-center justify-center rounded-xl"
+						on:click={() => showNextMessage(message)}
+					>
+						<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+					</button>
+				</div>
+			{/if}
+
+			{#if !$mobile && edit !== true && !(message?.meta?.internal === true && message?.meta?.type === 'subagent') && !(message?.meta?.internal === true && message?.meta?.type === 'timer')}
 				<div
 					class=" flex {($settings?.chatBubble ?? true)
 						? 'justify-end'
@@ -725,3 +781,46 @@
 		</div>
 	</div>
 </div>
+
+<BottomSheet bind:show={showMobileActions}>
+	<svelte:fragment slot="default" let:close>
+		<div class="flex flex-col gap-2">
+			{#if !compactPreview && !readOnly}
+				<button
+					class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100"
+					on:click={() => {
+						close();
+						editMessageHandler();
+					}}
+				>
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
+					{$i18n.t('Edit')}
+				</button>
+			{/if}
+			{#if message?.content}
+				<button
+					class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100"
+					on:click={() => {
+						close();
+						copyToClipboard(message.content);
+					}}
+				>
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" /></svg>
+					{$i18n.t('Copy')}
+				</button>
+			{/if}
+			{#if ($_user?.role === 'admin' || ($_user?.permissions?.chat?.delete_message ?? false)) && !compactPreview && !readOnly && allowDelete && (!isFirstMessage || siblings.length > 1)}
+				<button
+					class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-red-500"
+					on:click={() => {
+						close();
+						showDeleteConfirm = true;
+					}}
+				>
+					<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>
+					{$i18n.t('Delete')}
+				</button>
+			{/if}
+		</div>
+	</svelte:fragment>
+</BottomSheet>

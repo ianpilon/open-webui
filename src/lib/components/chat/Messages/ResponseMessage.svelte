@@ -21,8 +21,10 @@
 		settings,
 		temporaryChatEnabled,
 		TTSWorker,
-		user
+		user,
+		mobile
 	} from '$lib/stores';
+	import BottomSheet from '$lib/components/family/BottomSheet.svelte'; // Pilon family fork
 	import { synthesizeOpenAISpeech } from '$lib/apis/audio';
 	import { imageGenerations } from '$lib/apis/images';
 	import {
@@ -203,6 +205,20 @@
 	let speakingIdx: number | undefined;
 
 	let loadingSpeech = false;
+
+	// Pilon family fork: phone action row (four buttons) and its "More" sheet.
+	let showMobileMore = false;
+	let showMobileUsage = false;
+	const mobileRegenerate = () => {
+		showRateComment = false;
+		regenerateResponse(message);
+		(model?.actions ?? []).forEach((action) => {
+			dispatch('action', {
+				id: action.id,
+				event: { id: 'regenerate-response', data: { messageId: message.id } }
+			});
+		});
+	};
 	let speakAbort: AbortController | null = null;
 
 	let showRateComment = false;
@@ -676,7 +692,17 @@
 		</div>
 
 		<div class="flex-auto w-0 pl-1 relative">
-			{#if !compactPreview}
+			{#if !compactPreview && $mobile}
+				<div
+					class="flex items-center gap-2 mb-1.5 text-[12px] uppercase tracking-[0.1em] text-gray-500 dark:text-gray-400"
+				>
+					<span
+						class="size-2 rounded-full shrink-0"
+						style="background: var(--m-acc); box-shadow: 0 0 10px var(--m-acc);"
+					/>
+					<span id="response-message-model-name" class="line-clamp-1">{model?.name ?? message.model}</span>
+				</div>
+			{:else if !compactPreview}
 				<Name>
 					<Tooltip content={model?.name ?? message.model} placement="top-start">
 						<span id="response-message-model-name" class="line-clamp-1 text-black dark:text-white">
@@ -687,7 +713,9 @@
 			{/if}
 
 			<div>
-				<div class="chat-{message.role} w-full min-w-full">
+				<div
+					class="chat-{message.role} w-full min-w-full {$mobile ? 'text-[16px] leading-[1.55]' : ''}"
+				>
 					<div>
 						{#if model?.info?.meta?.capabilities?.status_updates ?? true}
 							<StatusHistory statusHistory={message?.statusHistory} />
@@ -932,6 +960,178 @@
 							</time>
 						</Tooltip>
 					</div>
+{:else if !edit && $mobile}
+					<!-- Pilon family fork: phones get four finger-size buttons, always visible.
+					     Everything else from the desktop row is in the More sheet below. -->
+					<div class="flex items-center -ml-2.5 mt-1">
+						{#if message.done}
+							<button aria-label={$i18n.t('Copy')} class="size-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 active:bg-black/5 dark:active:bg-white/5" on:click={() => copyToClipboard(visibleResponseContent)}>
+								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" /></svg>
+							</button>
+							{#if !readOnly && ($user?.role === 'admin' || ($user?.permissions?.chat?.tts ?? true))}
+								<button
+									aria-label={speaking ? $i18n.t('Stop') : $i18n.t('Read Aloud')}
+									id="speak-button-{message.id}"
+									class="size-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 active:bg-black/5 dark:active:bg-white/5 {speaking ? 'm-acc-text' : ''}"
+									disabled={loadingSpeech}
+									on:click={() => {
+										if (!loadingSpeech) {
+											if (speaking) {
+												stopAudio();
+											} else {
+												speak();
+											}
+										}
+									}}
+								>
+									{#if loadingSpeech}
+										<span class="size-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
+									{:else if speaking}
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" /></svg>
+									{:else}
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" /></svg>
+									{/if}
+								</button>
+							{/if}
+							{#if !readOnly && ($user?.role === 'admin' || ($user?.permissions?.chat?.regenerate_response ?? true))}
+								<button aria-label={$i18n.t('Regenerate')} class="size-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 active:bg-black/5 dark:active:bg-white/5 regenerate-response-button" on:click={mobileRegenerate}>
+									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+								</button>
+							{/if}
+							<button aria-label={$i18n.t('More')} class="size-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 active:bg-black/5 dark:active:bg-white/5" on:click={() => (showMobileMore = true)}>
+								<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" /></svg>
+							</button>
+						{/if}
+						{#if siblings.length > 1}
+							<div class="ml-auto flex items-center text-gray-500 dark:text-gray-400" dir="ltr">
+								<button aria-label={$i18n.t('Previous message')} class="size-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 active:bg-black/5 dark:active:bg-white/5" on:click={() => showPreviousMessage(message)}>
+									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+								</button>
+								<div class="text-sm tracking-widest tabular-nums">{siblings.indexOf(message.id) + 1}/{siblings.length}</div>
+								<button aria-label={$i18n.t('Next message')} class="size-11 flex items-center justify-center rounded-xl text-gray-500 dark:text-gray-400 active:bg-black/5 dark:active:bg-white/5" on:click={() => showNextMessage(message)}>
+									<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+								</button>
+							</div>
+						{/if}
+					</div>
+
+					<BottomSheet bind:show={showMobileMore} onClose={() => (showMobileUsage = false)}>
+						<svelte:fragment slot="default" let:close>
+							<div class="flex flex-col gap-2">
+								{#if !readOnly && ($user?.role === 'user' ? ($user?.permissions?.chat?.edit ?? true) : true)}
+									<button class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50" on:click={() => { close(); editMessageHandler(); }}>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>{$i18n.t('Edit')}
+									</button>
+								{/if}
+								{#if onInsertToNote && visibleResponseContent}
+									<button class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50" on:click={() => { close(); onInsertToNote?.(visibleResponseContent); }}>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>{$i18n.t('Insert into note')}
+									</button>
+								{/if}
+								{#if !readOnly && !$temporaryChatEnabled && ($config?.features.enable_message_rating ?? true) && ($user?.role === 'admin' || ($user?.permissions?.chat?.rate_response ?? true))}
+									<button
+										class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50 {(message?.annotation?.rating ?? '').toString() === '1' ? 'm-acc-ring' : ''}"
+										disabled={feedbackLoading}
+										on:click={async () => {
+											close();
+											await feedbackHandler(1);
+											window.setTimeout(() => document.getElementById(`message-feedback-${message.id}`)?.scrollIntoView(), 0);
+										}}
+									>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.633 10.5c.806 0 1.533-.446 2.031-1.08a9.041 9.041 0 012.861-2.4c.723-.384 1.35-.956 1.653-1.715a4.498 4.498 0 00.322-1.672V3a.75.75 0 01.75-.75A2.25 2.25 0 0116.5 4.5c0 1.152-.26 2.243-.723 3.218-.266.558.107 1.282.725 1.282h3.126c1.026 0 1.945.694 2.054 1.715.045.422.068.85.068 1.285a11.95 11.95 0 01-2.649 7.521c-.388.482-.987.729-1.605.729H13.48c-.483 0-.964-.078-1.423-.23l-3.114-1.04a4.501 4.501 0 00-1.423-.23H5.904M14.25 9h2.25M5.904 18.75c.083.205.173.405.27.602.197.4-.078.898-.523.898h-.908c-.889 0-1.713-.518-1.972-1.368a12 12 0 01-.521-3.507c0-1.553.295-3.036.831-4.398C3.387 10.203 4.167 9.75 5 9.75h1.053c.472 0 .745.556.5.96a8.958 8.958 0 00-1.302 4.665c0 1.194.232 2.333.654 3.375z" /></svg>{$i18n.t('Good Response')}
+									</button>
+									<button
+										class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50 {(message?.annotation?.rating ?? '').toString() === '-1' ? 'm-acc-ring' : ''}"
+										disabled={feedbackLoading}
+										on:click={async () => {
+											close();
+											await feedbackHandler(-1);
+											window.setTimeout(() => document.getElementById(`message-feedback-${message.id}`)?.scrollIntoView(), 0);
+										}}
+									>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 15h2.25m8.024-9.75c.011.05.028.1.052.148.591 1.2.924 2.55.924 3.977a8.96 8.96 0 01-.999 4.125m.023-8.25c-.076-.365.183-.75.575-.75h.908c.889 0 1.713.518 1.972 1.368.339 1.11.521 2.287.521 3.507 0 1.553-.295 3.036-.831 4.398C20.613 14.547 19.833 15 19 15h-1.053c-.472 0-.745-.556-.5-.96a8.95 8.95 0 00.303-.54m.023-8.25H16.48a4.5 4.5 0 01-1.423-.23l-3.114-1.04a4.5 4.5 0 00-1.423-.23H6.504c-.618 0-1.217.247-1.605.729A11.95 11.95 0 002.25 12c0 .434.023.863.068 1.285C2.427 14.306 3.346 15 4.372 15h3.126c.618 0 .991.724.725 1.282A7.471 7.471 0 007.5 19.5a2.25 2.25 0 002.25 2.25.75.75 0 00.75-.75v-.633c0-.573.11-1.14.322-1.672.304-.76.93-1.33 1.653-1.715a9.04 9.04 0 002.86-2.4c.498-.634 1.226-1.08 2.032-1.08h.384" /></svg>{$i18n.t('Bad Response')}
+									</button>
+								{/if}
+								{#if !readOnly && isLastMessage && ($user?.role === 'admin' || ($user?.permissions?.chat?.continue_response ?? true))}
+									<button class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50" on:click={() => { close(); continueResponse(); }}>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z M15.91 11.672a.375.375 0 010 .656l-5.603 3.113a.375.375 0 01-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112z" /></svg>{$i18n.t('Continue Response')}
+									</button>
+								{/if}
+								{#if !readOnly}
+									{#each model?.actions ?? [] as action}
+										<button class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50" on:click={() => { close(); actionMessage(action.id, message); }}>
+											{#if action?.icon}
+												<img src={action.icon} class="size-5 {action.icon.includes('data:image/svg') ? 'dark:invert-[80%]' : ''}" alt="" draggable="false" />
+											{:else}
+												<Sparkles strokeWidth="1.8" className="size-5" />
+											{/if}
+											{action.name}
+										</button>
+									{/each}
+									{#if forkHandler && ($user?.role === 'admin' || ($user?.permissions?.chat?.import ?? true))}
+										<button class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50" on:click={() => { close(); forkHandler?.(message.id); }}>
+											<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 12H9 M9 12C12.5 12 12.5 7 16 7H20 M17 4L20 7L17 10 M9 12C12.5 12 12.5 17 16 17H20 M17 14L20 17L17 20" /></svg>{$i18n.t('Copy to a new chat')}
+										</button>
+									{/if}
+								{/if}
+								{#if message.usage}
+									<button class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50" on:click={() => (showMobileUsage = !showMobileUsage)}>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" /></svg>{$i18n.t('Details')}
+									</button>
+									{#if showMobileUsage}
+										<pre class="px-4 py-3 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[13px] text-gray-600 dark:text-gray-300 whitespace-pre-wrap">{JSON.stringify(message.usage, null, 2)
+												.replace(/"([^(")"]+)":/g, '$1:')
+												.slice(1, -1)
+												.split('\n')
+												.map((line) => line.slice(2))
+												.map((line) => (line.endsWith(',') ? line.slice(0, -1) : line))
+												.join('\n')
+												.trim()}</pre>
+									{/if}
+								{/if}
+								{#if !readOnly && ($user?.role === 'admin' || ($user?.permissions?.chat?.delete_message ?? true)) && siblings.length > 1}
+									<button
+										class="h-[52px] w-full flex items-center gap-3.5 px-4 rounded-2xl bg-gray-50 dark:bg-gray-850 text-[16px] text-gray-900 dark:text-gray-100 disabled:opacity-50 !text-red-500"
+										disabled={!allowDelete}
+										on:click={() => { close(); showDeleteConfirm = true; }}
+									>
+										<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>{$i18n.t('Delete')}
+									</button>
+								{/if}
+								{#if message.timestamp}
+									<div class="px-2 pt-1 text-[13px] text-gray-500">{formatMessageTimestampFull(message.timestamp * 1000)}</div>
+								{/if}
+							</div>
+						</svelte:fragment>
+					</BottomSheet>
+					{#if message.done && showRateComment}
+						<RateComment
+							bind:message
+							bind:show={showRateComment}
+							on:save={async (e) => {
+								await feedbackHandler(null, {
+									...e.detail
+								});
+							}}
+						/>
+					{/if}
+
+					{#if (isLastMessage || ($settings?.keepFollowUpPrompts ?? false)) && message.done && !readOnly && (message?.followUps ?? []).length > 0}
+						<div class="my-2.5" in:fade={{ duration: 100 }}>
+							<FollowUps
+								followUps={message?.followUps}
+								onClick={(prompt) => {
+									if ($settings?.insertFollowUpPrompt ?? false) {
+										// Insert the follow-up prompt into the input box
+										setInputText(prompt);
+									} else {
+										// Submit the follow-up prompt directly
+										submitMessage(message?.id, prompt);
+									}
+								}}
+							/>
+						</div>
+					{/if}
 				{:else if !edit}
 					<div
 						bind:this={buttonsContainerElement}

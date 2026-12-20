@@ -102,6 +102,7 @@
 	import TerminalMenu from './MessageInput/TerminalMenu.svelte';
 	import Component from '../icons/Component.svelte';
 	import PlusAlt from '../icons/PlusAlt.svelte';
+	import MobileAddSheet from '../family/MobileAddSheet.svelte'; // Pilon family fork: phone add sheet
 	import Dropdown from '../common/Dropdown.svelte';
 
 	import CommandSuggestionList from './MessageInput/CommandSuggestionList.svelte';
@@ -678,6 +679,86 @@
 
 	let showTools = false;
 	let showSkills = false;
+
+	// Pilon family fork: phone composer. The + button opens MobileAddSheet; the mic and
+	// voice-mode handlers are shared by the desktop toolbar and the phone row.
+	let showMobileAdd = false;
+	const startDictation = async () => {
+		try {
+			let stream = await navigator.mediaDevices
+				.getUserMedia({ audio: true })
+				.catch(function (err) {
+					toast.error(
+						$i18n.t(
+							`Permission denied when accessing microphone: {{error}}`,
+							{
+								error: err
+							}
+						)
+					);
+					return null;
+				});
+
+			if (stream) {
+				recording = true;
+				const tracks = stream.getTracks();
+				tracks.forEach((track) => track.stop());
+			}
+			stream = null;
+		} catch {
+			toast.error($i18n.t('Permission denied when accessing microphone'));
+		}
+	};
+	const startVoiceMode = async () => {
+		if (selectedModels.length > 1) {
+			toast.error($i18n.t('Select only one model to call'));
+
+			return;
+		}
+
+		if ($config.audio.stt.engine === 'web') {
+			toast.error(
+				$i18n.t('Call feature is not supported when using Web STT engine')
+			);
+
+			return;
+		}
+		// check if user has access to getUserMedia
+		try {
+			let stream = await navigator.mediaDevices.getUserMedia({
+				audio: true
+			});
+			// If the user grants the permission, proceed to show the call overlay
+
+			if (stream) {
+				const tracks = stream.getTracks();
+				tracks.forEach((track) => track.stop());
+			}
+
+			stream = null;
+
+			if ($settings.audio?.tts?.engine === 'browser-kokoro') {
+				// If the user has not initialized the TTS worker, initialize it
+				if (!$TTSWorker) {
+					await TTSWorker.set(
+						new KokoroWorker({
+							dtype: $settings.audio?.tts?.engineConfig?.dtype ?? 'fp32'
+						})
+					);
+
+					await $TTSWorker.init();
+				}
+			}
+
+			showCallOverlay.set(true);
+			showControls.set(true);
+		} catch (err) {
+			// If the user denies the permission or an error occurs, show an error message
+			toast.error(
+				$i18n.t('Permission denied when accessing media devices')
+			);
+		}
+	};
 
 	let loaded = false;
 	let recording = false;
@@ -1610,6 +1691,26 @@
 <ToolServersModal bind:show={showTools} {selectedToolIds} />
 <SkillsModal bind:show={showSkills} {selectedSkillIds} />
 
+<!-- Pilon family fork: what the + button opens on a phone. -->
+{#if $mobile}
+	<MobileAddSheet
+		bind:show={showMobileAdd}
+		fileUploadEnabled={fileUploadCapableModels.length === selectedModelIds.length &&
+			($_user?.role === 'admin' || $_user?.permissions?.chat?.file_upload)}
+		{inputFilesHandler}
+		{showWebSearchButton}
+		bind:webSearchEnabled
+		{toggleFilters}
+		bind:selectedFilterIds
+		{showSkillsButton}
+		onSkills={async () => {
+			await tick();
+			await insertTextAtCursor('$');
+			focus();
+		}}
+	/>
+{/if}
+
 <InputVariablesModal
 	bind:show={showInputVariablesModal}
 	variables={inputVariables}
@@ -1734,7 +1835,7 @@
 						/>
 					</div>
 					<form
-						class="w-full flex flex-col gap-1.5 {recording ? 'hidden' : ''}"
+						class="w-full flex flex-col gap-1.5 {recording ? 'hidden' : ''} {$mobile ? 'pb-[max(12px,env(safe-area-inset-bottom))]' : ''}"
 						on:submit|preventDefault={() => {
 							dispatch('submit', prompt);
 						}}
@@ -1866,6 +1967,52 @@
 							</div>
 						{/if}
 
+						<!-- Pilon family fork: on a phone, whatever is switched on shows as a chip; tap to turn off. -->
+						{#if $mobile && (webSearchEnabled || selectedFilterIds.length > 0)}
+							<div class="flex gap-2 overflow-x-auto scrollbar-none px-1 pb-1">
+								{#if webSearchEnabled}
+									<button
+										type="button"
+										class="m-acc-soft h-9 shrink-0 rounded-full px-3.5 flex items-center gap-1.5 text-sm whitespace-nowrap"
+										aria-label="Turn off web search"
+										on:click={() => (webSearchEnabled = false)}
+									>
+										<GlobeAlt className="size-4" strokeWidth="1.75" />
+										Web search on
+										<XMark className="size-4" strokeWidth="2" />
+									</button>
+								{/if}
+								{#each selectedFilterIds as filterId (filterId)}
+									{@const filter = toggleFilters.find((f) => f.id === filterId)}
+									{#if filter}
+										<button
+											type="button"
+											class="m-acc-soft h-9 shrink-0 rounded-full px-3.5 flex items-center gap-1.5 text-sm whitespace-nowrap"
+											aria-label="Turn off {filter.name}"
+											on:click={() =>
+												(selectedFilterIds = selectedFilterIds.filter((id) => id !== filterId))}
+										>
+											{filter.name} on
+											<XMark className="size-4" strokeWidth="2" />
+										</button>
+									{/if}
+								{/each}
+							</div>
+						{/if}
+
+						<!-- Pilon family fork: on a phone the composer is one row: [+] [text box with mic] [talk or send].
+						     On a computer this wrapper is display: contents, so nothing changes there. -->
+						<div class={$mobile ? 'flex items-end gap-2' : 'contents'}>
+						{#if $mobile}
+							<button
+								type="button"
+								class="size-12 shrink-0 rounded-full bg-gray-100 dark:bg-gray-850 text-gray-800 dark:text-gray-100 flex items-center justify-center active:opacity-70"
+								aria-label="Add a photo or file, or turn on web search"
+								on:click={() => (showMobileAdd = true)}
+							>
+								<PlusAlt className="size-6" />
+							</button>
+						{/if}
 						<div
 							id="message-input-container"
 							class="flex-1 flex flex-col relative w-full shadow-lg rounded-3xl border {$temporaryChatEnabled
@@ -1873,7 +2020,7 @@
 								: ' border-gray-100/30 dark:border-gray-850/30 hover:border-gray-200 focus-within:border-gray-100 hover:dark:border-gray-800 focus-within:dark:border-gray-800'} {($settings?.highContrastMode ??
 							false)
 								? 'focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-blue-500 [&_.ProseMirror:focus-visible]:outline-none!'
-								: ''}  transition px-0.5 bg-white/5 dark:bg-gray-500/5 backdrop-blur-sm dark:text-gray-100"
+								: ''}  transition px-0.5 bg-white/5 dark:bg-gray-500/5 backdrop-blur-sm dark:text-gray-100 max-md:min-w-0 max-md:min-h-12 max-md:shadow-none! max-md:rounded-[24px]! max-md:bg-gray-100! dark:max-md:bg-gray-850! max-md:backdrop-blur-none! max-md:px-0! {$temporaryChatEnabled ? '' : 'max-md:border-transparent!'}"
 							dir={$settings?.chatDirection ?? 'auto'}
 						>
 							{#if atSelectedModel !== undefined}
@@ -1998,7 +2145,7 @@
 								</div>
 							{/if}
 
-							<div class="px-2 relative">
+							<div class="px-2 relative {$mobile ? 'flex items-end gap-1 pr-1' : ''}">
 								{#if prompt.split('\n').length > 2}
 									<button
 										type="button"
@@ -2013,7 +2160,7 @@
 								{/if}
 
 								<div
-									class="scrollbar-hidden rtl:text-right ltr:text-left bg-transparent dark:text-gray-100 outline-hidden w-full pb-0.5 px-1 resize-none h-fit max-h-96 overflow-auto {files.length ===
+									class="scrollbar-hidden rtl:text-right ltr:text-left bg-transparent dark:text-gray-100 outline-hidden w-full pb-0.5 px-1 resize-none h-fit max-h-96 overflow-auto max-md:flex-1 max-md:min-w-0 max-md:py-3! max-md:pl-2! {files.length ===
 									0
 										? atSelectedModel !== undefined
 											? 'pt-1'
@@ -2046,7 +2193,13 @@
 															navigator.maxTouchPoints > 0 ||
 															navigator.msMaxTouchPoints > 0
 														)}
-													placeholder={placeholder ? placeholder : $i18n.t('Send a Message')}
+													placeholder={$mobile
+														? history?.currentId
+															? 'Reply'
+															: 'Ask anything'
+														: placeholder
+															? placeholder
+															: $i18n.t('Send a Message')}
 													largeTextAsFile={($settings?.largeTextAsFile ?? false) && !shiftKey}
 													autocomplete={$config?.features?.enable_autocomplete_generation &&
 														($settings?.promptAutocomplete ?? false)}
@@ -2188,8 +2341,20 @@
 										{/key}
 									{/if}
 								</div>
+								{#if $mobile && !(isActive && prompt === '' && files.length === 0) && (!history?.currentId || history.messages[history.currentId]?.done == true) && ($_user?.role === 'admin' || ($_user?.permissions?.chat?.stt ?? true))}
+									<button
+										id="voice-input-button"
+										type="button"
+										class="family-icon size-10 my-1 shrink-0 rounded-full flex items-center justify-center text-gray-500 dark:text-gray-400 active:opacity-70"
+										aria-label="Voice Input"
+										on:click={startDictation}
+									>
+										<Mic className="size-[1.25rem]" />
+									</button>
+								{/if}
 							</div>
 
+							{#if !$mobile}
 							<div class=" flex justify-between mt-0.5 mb-2 mx-0.5 max-w-full" dir="ltr">
 								<div class="ml-1 self-end flex items-center flex-1 min-w-0">
 									<InputMenu
@@ -2599,32 +2764,7 @@
 														id="voice-input-button"
 														class="family-icon text-gray-600 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-200 transition rounded-full p-1.5 self-center mr-0.5"
 														type="button"
-														on:click={async () => {
-															try {
-																let stream = await navigator.mediaDevices
-																	.getUserMedia({ audio: true })
-																	.catch(function (err) {
-																		toast.error(
-																			$i18n.t(
-																				`Permission denied when accessing microphone: {{error}}`,
-																				{
-																					error: err
-																				}
-																			)
-																		);
-																		return null;
-																	});
-
-																if (stream) {
-																	recording = true;
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-																stream = null;
-															} catch {
-																toast.error($i18n.t('Permission denied when accessing microphone'));
-															}
-														}}
+														on:click={startDictation}
 														aria-label="Voice Input"
 													>
 														<Mic className="size-[1.125rem]" />
@@ -2640,56 +2780,7 @@
 													<button
 														class="family-send  bg-black text-white hover:bg-gray-900 dark:bg-white dark:text-black dark:hover:bg-gray-100 transition rounded-full p-[0.3125rem] self-center"
 														type="button"
-														on:click={async () => {
-															if (selectedModels.length > 1) {
-																toast.error($i18n.t('Select only one model to call'));
-
-																return;
-															}
-
-															if ($config.audio.stt.engine === 'web') {
-																toast.error(
-																	$i18n.t('Call feature is not supported when using Web STT engine')
-																);
-
-																return;
-															}
-															// check if user has access to getUserMedia
-															try {
-																let stream = await navigator.mediaDevices.getUserMedia({
-																	audio: true
-																});
-																// If the user grants the permission, proceed to show the call overlay
-
-																if (stream) {
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-
-																stream = null;
-
-																if ($settings.audio?.tts?.engine === 'browser-kokoro') {
-																	// If the user has not initialized the TTS worker, initialize it
-																	if (!$TTSWorker) {
-																		await TTSWorker.set(
-																			new KokoroWorker({
-																				dtype: $settings.audio?.tts?.engineConfig?.dtype ?? 'fp32'
-																			})
-																		);
-
-																		await $TTSWorker.init();
-																	}
-																}
-
-																showCallOverlay.set(true);
-																showControls.set(true);
-															} catch (err) {
-																// If the user denies the permission or an error occurs, show an error message
-																toast.error(
-																	$i18n.t('Permission denied when accessing media devices')
-																);
-															}
-														}}
+														on:click={startVoiceMode}
 														aria-label={$i18n.t('Voice mode')}
 													>
 														<Voice className="size-5" strokeWidth="2.5" />
@@ -2734,6 +2825,49 @@
 									{/if}
 								</div>
 							</div>
+							{/if}
+						</div>
+						{#if $mobile}
+							{#if isActive && prompt === '' && files.length === 0}
+								<button
+									type="button"
+									aria-label={$i18n.t('Stop')}
+									class="size-12 shrink-0 rounded-full bg-gray-100 dark:bg-gray-850 text-gray-800 dark:text-gray-100 flex items-center justify-center active:opacity-70"
+									on:click={() => stopResponse()}
+								>
+									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6" aria-hidden="true">
+										<rect x="6" y="6" width="12" height="12" rx="2.5" />
+									</svg>
+								</button>
+							{:else if !embedded && prompt === '' && files.length === 0 && ($_user?.role === 'admin' || ($_user?.permissions?.chat?.call ?? true))}
+								<button
+									type="button"
+									aria-label={$i18n.t('Voice mode')}
+									class="m-acc-bg size-12 shrink-0 rounded-full flex items-center justify-center active:opacity-80"
+									style="box-shadow: 0 0 24px color-mix(in srgb, var(--m-acc) 45%, transparent)"
+									on:click={startVoiceMode}
+								>
+									<Voice className="size-6" strokeWidth="2.5" />
+								</button>
+							{:else}
+								<button
+									id="send-message-button"
+									type="submit"
+									aria-label={$i18n.t('Send message')}
+									disabled={(prompt === '' && files.length === 0) || uploadPending}
+									class="m-acc-bg size-12 shrink-0 rounded-full flex items-center justify-center active:opacity-80 disabled:opacity-40"
+									style="box-shadow: 0 0 24px color-mix(in srgb, var(--m-acc) 45%, transparent)"
+								>
+									{#if uploadPending}
+										<Spinner className="size-5" />
+									{:else}
+										<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="size-6" aria-hidden="true">
+											<path d="M12 19V5M5 12l7-7 7 7" />
+										</svg>
+									{/if}
+								</button>
+							{/if}
+						{/if}
 						</div>
 
 						{#if $config?.license_metadata?.input_footer}

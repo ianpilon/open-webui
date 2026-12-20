@@ -16,7 +16,8 @@
 		models as _models,
 		temporaryChatEnabled,
 		selectedFolder,
-		settings
+		settings,
+		mobile
 	} from '$lib/stores';
 	import { refreshChatList, refreshFolderChatLists } from '$lib/stores/chatList';
 	import { sanitizeResponseContent, extractCurlyBraceWords } from '$lib/utils';
@@ -89,12 +90,93 @@
 	$: models = selectedModels.map((id) => $_models.find((m) => m.id === id));
 
 	// True when viewing a shared folder the current user doesn't own AND lacks write access
+	// Pilon family fork: phone start screen greeting.
+	const partOfDay = () => {
+		const h = new Date().getHours();
+		return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+	};
+	$: eyebrow = `${new Date().toLocaleDateString('en', { weekday: 'long' })} ${partOfDay()}`;
+	$: firstName = ($user?.name ?? '').trim().split(/\s+/)[0] ?? '';
+	$: suggestionList =
+		($settings?.promptSuggestions ?? []).length > 0
+			? $settings.promptSuggestions
+			: (atSelectedModel?.info?.meta?.suggestion_prompts ??
+				models[selectedModelIdx]?.info?.meta?.suggestion_prompts ??
+				$config?.default_prompt_suggestions ??
+				[]);
+
 	$: folderReadOnly =
 		$selectedFolder != null &&
 		$selectedFolder.user_id !== $user?.id &&
 		$selectedFolder.permission !== 'write';
 </script>
 
+{#if $mobile && !$selectedFolder}
+	<!-- Pilon family fork: phone start screen. Everything sits at the bottom, in thumb reach:
+	     greeting, starter cards, then the typing box pinned last. -->
+	<div class="flex h-full w-full flex-col self-stretch">
+		<div class="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto px-4">
+			{#if $temporaryChatEnabled}
+				<div class="mb-2 flex items-center gap-1.5 px-1.5 text-xs text-gray-500">
+					<EyeSlash strokeWidth="2" className="size-3.5" />Private chat: nothing here is saved.
+				</div>
+			{/if}
+			<div class="px-1.5 pb-[18px]" in:fade={{ duration: 100 }}>
+				<div class="mb-2.5 text-xs uppercase tracking-[0.12em] text-gray-500">{eyebrow}</div>
+				<h1 class="text-[34px] font-light leading-[1.15] tracking-[-0.01em] text-gray-900 dark:text-white">
+					{firstName ? `Hi ${firstName}.` : 'Hi.'}<br />What are we working on?
+				</h1>
+				{#if models[selectedModelIdx]?.info?.meta?.description}
+					<p class="mt-2.5 line-clamp-3 text-[15px] leading-snug text-gray-500">
+						{models[selectedModelIdx].info.meta.description}
+					</p>
+				{/if}
+			</div>
+			<div class="pb-1.5">
+				<Suggestions suggestionPrompts={suggestionList} inputValue={prompt} {onSelect} />
+			</div>
+		</div>
+		<div class="flex-none text-base font-normal">
+			<MessageInput
+				bind:this={messageInput}
+				{history}
+				bind:selectedModels
+				bind:files
+				bind:prompt
+				bind:autoScroll
+				bind:selectedToolIds
+				bind:selectedSkillIds
+				bind:selectedFilterIds
+				bind:imageGenerationEnabled
+				bind:codeInterpreterEnabled
+				bind:webSearchEnabled
+				bind:atSelectedModel
+				bind:showCommands
+				bind:dragged
+				{pendingOAuthTools}
+				{oauthRedirectHandler}
+				{toolApprovalMode}
+				{onToolApprovalModeChange}
+				{stopResponse}
+				{createMessagePair}
+				placeholder="Ask anything"
+				{onChange}
+				{onUpload}
+				{onUpdate}
+				{messageQueue}
+				{onQueueSendNow}
+				{onQueueEdit}
+				{onQueueDelete}
+				{askUser}
+				{onWebSearchToggle}
+				on:chatVariables
+				on:submit={(e) => {
+					dispatch('submit', e.detail);
+				}}
+			/>
+		</div>
+	</div>
+{:else}
 <div class="m-auto w-full max-w-[58rem] px-1 @2xl:px-20 translate-y-6 py-24 text-center">
 	{#if $temporaryChatEnabled}
 		<Tooltip
@@ -297,3 +379,4 @@
 		</div>
 	{/if}
 </div>
+{/if}

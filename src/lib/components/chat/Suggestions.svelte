@@ -2,7 +2,7 @@
 	import Fuse from 'fuse.js';
 	import Bolt from '$lib/components/icons/Bolt.svelte';
 	import { getContext } from 'svelte';
-	import { settings, WEBUI_NAME } from '$lib/stores';
+	import { mobile, settings, WEBUI_NAME } from '$lib/stores';
 	import { WEBUI_VERSION } from '$lib/constants';
 
 	const i18n = getContext('i18n');
@@ -64,6 +64,33 @@
 	}
 </script>
 
+{#if $mobile}
+	<!-- Pilon family fork: phones show up to three starters as full-width cards, no header. -->
+	{#if filteredPrompts.length > 0}
+		<div role="list" class="flex flex-col gap-2 {className}">
+			{#each filteredPrompts.slice(0, 3) as prompt, idx (prompt.id || `${prompt.content}-${idx}`)}
+				<!-- svelte-ignore a11y-no-interactive-element-to-noninteractive-role -->
+				<button
+					role="listitem"
+					class="waterfall flex min-h-[60px] w-full flex-col justify-center rounded-[18px] bg-gray-100 px-4 py-3.5 text-left active:bg-gray-200 dark:bg-gray-850 dark:active:bg-gray-800"
+					style="animation-delay: {idx * 45}ms"
+					on:click={() => onSelect({ type: 'prompt', data: prompt.content })}
+				>
+					{#if prompt.title && prompt.title[0] !== ''}
+						<div class="line-clamp-1 text-[15px] font-semibold text-gray-900 dark:text-white">
+							{prompt.title[0]}
+						</div>
+						<div class="line-clamp-1 text-[13px] text-gray-500">{prompt.title[1]}</div>
+					{:else}
+						<div class="line-clamp-2 text-[15px] font-semibold text-gray-900 dark:text-white">
+							{prompt.content}
+						</div>
+					{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
+{:else}
 <div class="mb-1 flex gap-1 text-xs font-normal items-center text-gray-600 dark:text-gray-400">
 	{#if filteredPrompts.length > 0}
 		<Bolt />
@@ -127,6 +154,8 @@
 		</div>
 	{/if}
 </div>
+
+{/if}
 
 <style>
 	/* Waterfall animation for the suggestions */

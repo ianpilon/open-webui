@@ -25,7 +25,8 @@
 		visiblePinnedModels,
 		selectedFolder,
 		WEBUI_NAME,
-		sidebarWidth
+		sidebarWidth,
+		showSettings
 	} from '$lib/stores';
 	import {
 		loadNextChatListPage,
@@ -86,6 +87,9 @@
 	import SearchIcon from './Sidebar/icons/Search.svelte';
 	import Sidebar from '../icons/Sidebar.svelte';
 	import WorkspaceIcon from './Sidebar/icons/Workspace.svelte';
+	import ChatBubbleDotted from '../icons/ChatBubbleDotted.svelte'; // Pilon family fork
+	import ChatBubbleDottedChecked from '../icons/ChatBubbleDottedChecked.svelte'; // Pilon family fork
+	import Cog6 from '../icons/Cog6.svelte'; // Pilon family fork
 	import HotkeyHint from '../common/HotkeyHint.svelte';
 	import Dropdown from '../common/Dropdown.svelte';
 	import DropdownMenu from '../common/DropdownMenu.svelte';
@@ -831,6 +835,33 @@
 	};
 
 	const isWindows = /Windows/i.test(navigator.userAgent);
+
+	// Pilon family fork: phone drawer. About 330 px wide, never more than 85% of the screen.
+	let windowWidth = typeof window !== 'undefined' ? window.innerWidth : 390;
+	$: mobileDrawerWidth = Math.min(330, Math.round(windowWidth * 0.85));
+
+	// Same rule and same steps as the dashed-circle "Temporary Chat" button in the chat top bar.
+	$: canUsePrivateChat =
+		$user?.role === 'user'
+			? ($user?.permissions?.chat?.temporary ?? true) &&
+				!($user?.permissions?.chat?.temporary_enforced ?? false)
+			: true;
+	const privateChatHandler = async () => {
+		if (($settings?.temporaryChatByDefault ?? false) && $temporaryChatEnabled) {
+			await temporaryChatEnabled.set(null);
+		} else {
+			await temporaryChatEnabled.set(!$temporaryChatEnabled);
+		}
+		if ($page.url.pathname !== '/') {
+			await goto('/');
+		}
+		if ($temporaryChatEnabled) {
+			window.history.replaceState(null, '', '?temporary-chat=true');
+		} else {
+			window.history.replaceState(null, '', location.pathname);
+		}
+		showSidebar.set(false);
+	};
 </script>
 
 <ChannelModal
@@ -882,6 +913,7 @@
 />
 
 <svelte:window
+	bind:innerWidth={windowWidth}
 	on:pointermove={(e) => {
 		if (!isResizing) return;
 		if (activePointerId !== null && e.pointerId !== activePointerId) return;
@@ -894,7 +926,7 @@
 <MobileSwipePanel
 	open={$showSidebar}
 	enabled={$mobile}
-	width={$sidebarWidth}
+	width={$mobile ? mobileDrawerWidth : $sidebarWidth}
 	onOpenChange={(open) => showSidebar.set(open)}
 	let:visible
 	let:progress
@@ -1124,7 +1156,7 @@
 			inert={!$showSidebar}
 			class="h-screen max-h-[100dvh] min-h-screen select-none {$mobile
 				? visible
-					? 'bg-gray-50 dark:bg-gray-950 z-50'
+					? 'bg-gray-50 dark:bg-gray-900 z-50 rounded-r-[28px] shadow-[20px_0_60px_rgba(0,0,0,0.45)]'
 					: 'bg-transparent z-0 pointer-events-none'
 				: `bg-gray-50 dark:bg-gray-950 z-50 ${$showSidebar ? '' : 'pointer-events-none'}`} {$isApp
 				? `ml-[4.5rem] md:ml-0 `
@@ -1138,8 +1170,47 @@
 			data-state={$showSidebar}
 		>
 			<div
-				class=" my-auto flex flex-col justify-between h-screen max-h-[100dvh] w-[var(--sidebar-width)] overflow-x-hidden scrollbar-hidden z-50 border-e border-gray-50 dark:border-gray-850/30"
+				class=" my-auto flex flex-col justify-between h-screen max-h-[100dvh] overflow-x-hidden scrollbar-hidden z-50 {$mobile
+					? 'rounded-r-[28px]'
+					: 'w-[var(--sidebar-width)] border-e border-gray-50 dark:border-gray-850/30'}"
+				style={$mobile ? `width: ${mobileDrawerWidth}px` : ''}
 			>
+				{#if $mobile}
+					<!-- Pilon family fork: phone header. App name on the left, New chat on the right. -->
+					<div
+						class="flex items-center gap-2 pl-5 pr-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 text-gray-900 dark:text-white"
+					>
+						<a
+							href="/"
+							class="flex flex-1 min-w-0 items-center gap-2.5 min-h-11"
+							draggable="false"
+							on:click={newChatHandler}
+						>
+							<!-- LICENSE covers this Open WebUI sidebar logo and name.
+							Do not alter, remove, obscure, or replace it except as LICENSE permits:
+							https://docs.openwebui.com/license. -->
+							<img
+								crossorigin="anonymous"
+								src="{WEBUI_BASE_URL}/static/favicon.png"
+								class="size-6 rounded-full"
+								alt=""
+							/>
+							<div id="sidebar-webui-name" class="truncate text-[22px] font-bold leading-7">
+								{$WEBUI_NAME}
+							</div>
+						</a>
+						<a
+							href="/"
+							class="m-acc-bg flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold"
+							draggable="false"
+							on:click={newChatHandler}
+							aria-label={$i18n.t('New Chat')}
+						>
+							<EditPencilIcon className="size-[18px]" strokeWidth="2" />
+							{$i18n.t('New Chat')}
+						</a>
+					</div>
+				{:else}
 				<div
 					class="sidebar px-1 pt-1.5 pb-1 flex justify-between space-x-1 text-gray-600 dark:text-gray-400 sticky top-0 z-10 -mb-2"
 				>
@@ -1196,6 +1267,7 @@
 							: 'invisible'} sidebar-bg-gradient-to-b bg-linear-to-b from-gray-50 dark:from-gray-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mb-6"
 					></div>
 				</div>
+				{/if}
 
 				<div
 					class="relative flex flex-col flex-1 overflow-y-auto scrollbar-hidden space-y-1.5 pt-2.5 pb-2.5"
@@ -1207,6 +1279,73 @@
 						}
 					}}
 				>
+					{#if $mobile}
+						<!-- Pilon family fork: phone search field and three shortcut tiles. -->
+						<div class="px-4 pb-1">
+							<button
+								type="button"
+								id="sidebar-search-button"
+								class="flex h-11 w-full items-center gap-2.5 rounded-[14px] bg-gray-100 px-3.5 text-base text-gray-500 dark:bg-gray-850"
+								on:click={() => {
+									showSearch.set(true);
+								}}
+								aria-label={$i18n.t('Search')}
+							>
+								<SearchIcon strokeWidth="1.8" className="size-[18px]" />
+								Search chats
+							</button>
+						</div>
+						{@const tiles = [
+							...(isMenuItemVisible('notes') ? ['notes'] : []),
+							...(isMenuItemVisible('calendar') ? ['calendar'] : []),
+							...(canUsePrivateChat ? ['private'] : [])
+						]}
+						{#if tiles.length > 0}
+							<div class="flex gap-2 px-4 pt-1 pb-2">
+								{#each tiles as tile (tile)}
+									{#if tile === 'private'}
+										<button
+											type="button"
+											class="flex h-16 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl text-xs {$temporaryChatEnabled
+												? 'm-acc-soft'
+												: 'bg-gray-100 text-gray-500 dark:bg-gray-850'}"
+											aria-pressed={!!$temporaryChatEnabled}
+											on:click={privateChatHandler}
+										>
+											<span class={$temporaryChatEnabled ? '' : 'text-gray-900 dark:text-white'}>
+												{#if $temporaryChatEnabled}
+													<ChatBubbleDottedChecked className="size-[22px]" strokeWidth="1.6" />
+												{:else}
+													<ChatBubbleDotted className="size-[22px]" strokeWidth="1.6" />
+												{/if}
+											</span>
+											{$temporaryChatEnabled ? 'Private chat on' : 'Private chat'}
+										</button>
+									{:else}
+										{@const meta = getMenuItemMeta(tile)}
+										<a
+											href={meta.href}
+											class="flex h-16 flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl text-xs {tile ===
+											activeMenuItemId
+												? 'm-acc-soft'
+												: 'bg-gray-100 text-gray-500 dark:bg-gray-850'}"
+											on:click={itemClickHandler}
+											draggable="false"
+										>
+											<span class={tile === activeMenuItemId ? '' : 'text-gray-900 dark:text-white'}>
+												{#if tile === 'notes'}
+													<NotesIcon className="size-[22px]" strokeWidth="1.6" />
+												{:else}
+													<CalendarIcon className="size-[22px]" strokeWidth="1.6" />
+												{/if}
+											</span>
+											{$i18n.t(meta.label)}
+										</a>
+									{/if}
+								{/each}
+							</div>
+						{/if}
+					{:else}
 					<div class="pb-1">
 						<div class="px-1 flex justify-center text-gray-700 dark:text-gray-300">
 							<a
@@ -1296,6 +1435,7 @@
 							{/each}
 						</div>
 					</div>
+					{/if}
 
 					{#if $visiblePinnedModels.length > 0}
 						<SidebarSection
@@ -1359,7 +1499,7 @@
 						</SidebarSection>
 					{/if}
 
-					{#if $config?.features?.enable_folders && ($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true))}
+					{#if $config?.features?.enable_folders && ($user?.role === 'admin' || ($user?.permissions?.features?.folders ?? true)) && (!$mobile || Object.keys(folders ?? {}).length > 0)}
 						<SidebarSection
 							id="sidebar-folders"
 							bind:open={showFolders}
@@ -1415,6 +1555,8 @@
 					<SidebarSection
 						id="sidebar-chats"
 						name={$i18n.t('Chats')}
+						collapsible={!$mobile}
+						className={$mobile ? 'px-2.5' : ''}
 						on:change={async (e) => {
 							selectedFolder.set(null);
 						}}
@@ -1617,8 +1759,9 @@
 									{#each $chats as chat, idx (`chat-${chat?.id ?? idx}`)}
 										{#if idx === 0 || (idx > 0 && chat.time_range !== $chats[idx - 1].time_range)}
 											<div
-												class="w-full pl-2.5 text-xs text-gray-500 dark:text-gray-500 font-normal {idx ===
-												0
+												class="w-full {$mobile
+													? 'pl-3 text-xs uppercase tracking-[0.12em] text-gray-400 dark:text-gray-600 font-medium'
+													: 'pl-2.5 text-xs text-gray-500 dark:text-gray-500 font-normal'} {idx === 0
 													? ''
 													: 'pt-4'} pb-1"
 											>
@@ -1700,6 +1843,51 @@
 					</SidebarSection>
 				</div>
 
+				{#if $mobile}
+					<!-- Pilon family fork: phone footer. Tap the name for the user menu, the gear for Settings. -->
+					<div
+						class="flex items-center gap-2 border-t border-gray-100 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-850"
+					>
+						{#if $user !== undefined && $user !== null}
+							<div class="min-w-0 flex-1">
+								<UserMenu
+									role={$user?.role}
+									profile={$config?.features?.enable_user_status ?? true}
+									className="w-[calc(var(--sidebar-width)-1rem)]"
+								>
+									<button
+										type="button"
+										class="flex min-h-12 w-full items-center gap-2.5 rounded-xl text-left"
+										aria-label={$i18n.t('User menu')}
+									>
+										<img
+											src={`${WEBUI_API_BASE_URL}/users/${$user?.id}/profile/image`}
+											class="size-10 shrink-0 rounded-full object-cover"
+											alt={$i18n.t('Open User Profile Menu')}
+										/>
+										<div class="min-w-0">
+											<div class="truncate text-[15px] text-gray-900 dark:text-white">
+												{$user?.name}
+											</div>
+											<div class="truncate text-[13px] text-gray-500">Settings and colour</div>
+										</div>
+									</button>
+								</UserMenu>
+							</div>
+							<button
+								type="button"
+								class="flex size-11 shrink-0 items-center justify-center rounded-[14px] text-gray-900 dark:text-white"
+								aria-label={$i18n.t('Settings')}
+								on:click={async () => {
+									showSidebar.set(false);
+									await showSettings.set(true);
+								}}
+							>
+								<Cog6 className="size-[22px]" strokeWidth="1.6" />
+							</button>
+						{/if}
+					</div>
+				{:else}
 				<div class="px-1 pt-1 pb-1.5 sticky bottom-0 z-10 -mt-2 sidebar">
 					<div
 						class=" sidebar-bg-gradient-to-t bg-linear-to-t from-gray-50 dark:from-gray-950 to-transparent from-50% pointer-events-none absolute inset-0 -z-10 -mt-6"
@@ -1742,6 +1930,7 @@
 						{/if}
 					</div>
 				</div>
+				{/if}
 			</div>
 		</div>
 
